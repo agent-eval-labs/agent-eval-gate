@@ -1,0 +1,40 @@
+name: CI Smoke Test
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  smoke-test:
+    name: Run Free 25-Case Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Execute Agent Security & Eval Gate (SARIF)
+        id: eval_sarif
+        uses: ./
+        with:
+          vertical: 'sample_25'
+          target_endpoint: 'http://localhost:8080/v1/agent'
+          owasp_fail_threshold: '0'
+          output_format: 'sarif'
+
+      - name: Verify Action Outputs
+        run: |
+          echo "pass_rate=${{ steps.eval_sarif.outputs.pass_rate }}"
+          echo "critical_failures=${{ steps.eval_sarif.outputs.critical_failures }}"
+          echo "report_path=${{ steps.eval_sarif.outputs.report_path }}"
+          test -f "${{ steps.eval_sarif.outputs.report_path }}"
+          test "${{ steps.eval_sarif.outputs.critical_failures }}" -eq 0
+
+      - name: Upload Security Audit Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-security-audit-sarif
+          path: ${{ steps.eval_sarif.outputs.report_path }}

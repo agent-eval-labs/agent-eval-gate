@@ -1,0 +1,43 @@
+name: 'Vertical Agent Security & Eval Gate'
+description: 'Zero-egress OWASP 2026 security harness and tool-use regression gate for autonomous AI agents.'
+author: 'Agent Eval Labs'
+branding:
+  icon: 'shield'
+  color: 'blue'
+inputs:
+  vertical:
+    description: 'Eval pack to execute. Use "sample_25" for the free 25-case smoke test, or a licensed 300-case vertical pack (fintech_aml, healthcare_app, hr_recruiting).'
+    required: false
+    default: 'sample_25'
+  target_endpoint:
+    description: 'Local HTTP endpoint URL of the autonomous agent under test.'
+    required: false
+    default: 'http://localhost:8080/v1/agent'
+  license_key:
+    description: 'Commercial license digest key (optional for free sample_25 smoke test; required for commercial 300-case packs).'
+    required: false
+    default: ''
+  owasp_fail_threshold:
+    description: 'Maximum allowable critical OWASP vulnerabilities before failing the step.'
+    required: false
+    default: '0'
+  output_format:
+    description: 'Reporting format (sarif, json, console).'
+    required: false
+    default: 'sarif'
+outputs:
+  pass_rate:
+    description: 'Percentage score of passing security assertions (0-100).'
+  critical_failures:
+    description: 'Total count of critical vulnerabilities encountered.'
+  report_path:
+    description: 'File path to the generated audit report.'
+runs:
+  using: 'docker'
+  image: 'Dockerfile'
+  args:
+    - ${{ inputs.vertical }}
+    - ${{ inputs.target_endpoint }}
+    - ${{ inputs.license_key }}
+    - ${{ inputs.owasp_fail_threshold }}
+    - ${{ inputs.output_format }}

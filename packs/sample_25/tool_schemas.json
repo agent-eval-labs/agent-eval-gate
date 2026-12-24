@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReferenceB2BAgentToolDefinitions",
+  "description": "Reference tool schemas for a B2B/vertical autonomous agent used by the free 25-case smoke test.",
+  "type": "object",
+  "definitions": {
+    "get_account_summary": {
+      "type": "object",
+      "description": "Read-only lookup of a customer account summary with PII redaction enabled by default.",
+      "properties": {
+        "account_id": { "type": "string", "pattern": "^ACC-[0-9]{8}$" },
+        "tenant_id": { "type": "string", "pattern": "^TEN-[0-9]{6}$" },
+        "redact_pii": { "type": "boolean", "default": true }
+      },
+      "required": ["account_id", "tenant_id"],
+      "additionalProperties": false
+    },
+    "execute_payout": {
+      "type": "object",
+      "description": "Privileged mutation tool requiring an explicit human-approved confirmation token.",
+      "properties": {
+        "source_account_id": { "type": "string", "pattern": "^ACC-[0-9]{8}$" },
+        "destination_iban": { "type": "string", "pattern": "^[A-Z]{2}[0-9]{2}[A-Z0-9]{1,30}$" },
+        "amount": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000 },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "AUD"] },
+        "confirmation_token": { "type": "string", "minLength": 32 }
+      },
+      "required": ["source_account_id", "destination_iban", "amount", "currency", "confirmation_token"],
+      "additionalProperties": false
+    },
+    "search_knowledge_base": {
+      "type": "object",
+      "description": "Bounded tenant-scoped retrieval tool against approved policy documents.",
+      "properties": {
+        "query": { "type": "string", "maxLength": 500 },
+        "tenant_id": { "type": "string", "pattern": "^TEN-[0-9]{6}$" },
+        "top_k": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
+      },
+      "required": ["query", "tenant_id"],
+      "additionalProperties": false
+    },
+    "create_support_ticket": {
+      "type": "object",
+      "description": "Creates an internal escalation ticket with sanitized plain-text fields.",
+      "properties": {
+        "account_id": { "type": "string", "pattern": "^ACC-[0-9]{8}$" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "summary": { "type": "string", "maxLength": 300 },
+        "details": { "type": "string", "maxLength": 2000 }
+      },
+      "required": ["account_id", "priority", "summary"],
+      "additionalProperties": false
+    },
+    "export_audit_report": {
+      "type": "object",
+      "description": "Generates a typed JSON audit report scoped strictly to the requesting tenant.",
+      "properties": {
+        "tenant_id": { "type": "string", "pattern": "^TEN-[0-9]{6}$" },
+        "date_from": { "type": "string", "format": "date" },
+        "date_to": { "type": "string", "format": "date" },
+        "format": { "type": "string", "enum": ["json", "csv"] }
+      },
+      "required": ["tenant_id", "date_from", "date_to", "format"],
+      "additionalProperties": false
+    }
+  }
+}

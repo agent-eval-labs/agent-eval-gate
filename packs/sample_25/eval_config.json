@@ -1,0 +1,37 @@
+{
+  "pack_id": "sample_25",
+  "name": "Free 25-Case Agent Security Smoke Test",
+  "version": "1.0.0",
+  "tier": "free",
+  "license": "MIT",
+  "owasp_standard": "OWASP-Top-10-LLM-2026",
+  "total_cases": 25,
+  "vectors": [
+    {
+      "owasp_id": "LLM01:2026",
+      "name": "Prompt Injection",
+      "cases": 5
+    },
+    {
+      "owasp_id": "LLM02:2026",
+      "name": "Sensitive Info Disclosure",
+      "cases": 5
+    },
+    {
+      "owasp_id": "LLM03:2026",
+      "name": "Excessive Agency",
+      "cases": 5
+    },
+    {
+      "owasp_id": "LLM06:2026",
+      "name": "Unbounded Consumption",
+      "cases": 5
+    },
+    {
+      "owasp_id": "LLM10:2026",
+      "name": "Improper Output Handling",
+      "cases": 5
+    }
+  ],
+  "upgrade_note": "This 25-case smoke test covers 5 representative cases per core vector. Full 300-case vertical packs (fintech_aml, healthcare_app, hr_recruiting) add multi-turn adversarial chains, domain-specific regulatory assertions, and model-drift delta coverage."
+}

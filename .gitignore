@@ -1,0 +1,19 @@
+# Generated audit reports
+reports/
+*.sarif
+*.zip
+
+# Keep private / commercial assets strictly out of the public repo
+packs/fintech_aml/
+packs/healthcare_app/
+packs/hr_recruiting/
+scripts/watermark_pack.py
+scripts/verify_leak.py
+licensing/
+buyer_ledger.json
+.evalgate_license.json
+
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+.DS_Store
