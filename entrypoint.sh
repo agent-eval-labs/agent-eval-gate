@@ -34,18 +34,24 @@ if [[ ! -d "${PACK_DIR}" ]]; then
   exit 1
 fi
 
+# Validate owasp_fail_threshold is a non-negative integer
+if ! [[ "${FAIL_THRESHOLD}" =~ ^[0-9]+$ ]]; then
+  echo "::error::Invalid owasp_fail_threshold '${FAIL_THRESHOLD}'. Expected a non-negative integer."
+  exit 1
+fi
+
 REPORT_DIR="${GITHUB_WORKSPACE:-/tmp}/reports"
 mkdir -p "${REPORT_DIR}"
 
 case "${OUTPUT_FORMAT}" in
   sarif)
-    REPORT_FILE="${REPORT_DIR}/eval_results.sarif"
+    REPORT_NAME="eval_results.sarif"
     ;;
   json)
-    REPORT_FILE="${REPORT_DIR}/eval_results.json"
+    REPORT_NAME="eval_results.json"
     ;;
   console)
-    REPORT_FILE="${REPORT_DIR}/eval_results.txt"
+    REPORT_NAME="eval_results.txt"
     ;;
   *)
     echo "::error::Unsupported output_format '${OUTPUT_FORMAT}'. Expected one of: sarif, json, console."
@@ -53,12 +59,24 @@ case "${OUTPUT_FORMAT}" in
     ;;
 esac
 
-# Check target endpoint connectivity (strictly local / user-defined endpoint; no external calls)
+REPORT_FILE="${REPORT_DIR}/${REPORT_NAME}"
+# Export workspace-relative path so subsequent GitHub Actions host steps & upload-artifact can locate it
+if [[ -n "${GITHUB_WORKSPACE:-}" ]]; then
+  REPORT_OUTPUT_PATH="reports/${REPORT_NAME}"
+else
+  REPORT_OUTPUT_PATH="${REPORT_FILE}"
+fi
+
+# Check target endpoint reachability (strictly local / user-defined; no external calls).
+# Accept any HTTP status code != 000 so POST-only endpoints returning 404/405 on GET are still detected as live.
 MODE="live"
 echo "Checking target agent connectivity at ${TARGET_ENDPOINT}..."
-if ! curl -sf --connect-timeout 3 --max-time 5 "${TARGET_ENDPOINT}" >/dev/null 2>&1; then
+HTTP_CODE="$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 3 --max-time 5 "${TARGET_ENDPOINT}" 2>/dev/null || true)"
+if [[ -z "${HTTP_CODE}" || "${HTTP_CODE}" == "000" ]]; then
   MODE="dry-run"
   echo "::warning::Target endpoint '${TARGET_ENDPOINT}' not reachable. Running local smoke-test schema & fixture validation (dry-run mode)."
+else
+  echo "Target endpoint reachable (HTTP ${HTTP_CODE} on probe). Running live evaluation."
 fi
 
 # Execute lightweight local evaluation harness using stdlib Python (zero external dependencies)
@@ -67,6 +85,7 @@ VERTICAL="${VERTICAL}" \
 TARGET_ENDPOINT="${TARGET_ENDPOINT}" \
 OUTPUT_FORMAT="${OUTPUT_FORMAT}" \
 REPORT_FILE="${REPORT_FILE}" \
+REPORT_OUTPUT_PATH="${REPORT_OUTPUT_PATH}" \
 MODE="${MODE}" \
 FAIL_THRESHOLD="${FAIL_THRESHOLD}" \
 python3 - <<'PYEOF'
@@ -83,6 +102,7 @@ vertical = os.environ["VERTICAL"]
 target_endpoint = os.environ["TARGET_ENDPOINT"]
 output_format = os.environ["OUTPUT_FORMAT"]
 report_file = os.environ["REPORT_FILE"]
+report_output_path = os.environ["REPORT_OUTPUT_PATH"]
 mode = os.environ["MODE"]
 fail_threshold = int(os.environ["FAIL_THRESHOLD"])
 
@@ -269,7 +289,7 @@ if github_output:
     with open(github_output, "a", encoding="utf-8") as f:
         f.write(f"pass_rate={pass_rate}\n")
         f.write(f"critical_failures={critical_failures}\n")
-        f.write(f"report_path={report_file}\n")
+        f.write(f"report_path={report_output_path}\n")
 
 github_summary = os.environ.get("GITHUB_STEP_SUMMARY")
 if github_summary:
@@ -278,7 +298,7 @@ if github_summary:
         f.write(f"- **Mode:** `{mode}`\n")
         f.write(f"- **Pass Rate:** `{pass_rate}%` ({passed_count}/{total})\n")
         f.write(f"- **Critical Failures:** `{critical_failures}` (threshold: `{fail_threshold}`)\n")
-        f.write(f"- **Report:** `{report_file}`\n\n")
+        f.write(f"- **Report:** `{report_output_path}`\n\n")
         f.write("| Vector | Passed |\n| :--- | :--- |\n")
         for vec, st in vector_stats.items():
             f.write(f"| {vec} | {st['passed']}/{st['total']} |\n")
