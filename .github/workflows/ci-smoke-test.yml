@@ -7,9 +7,12 @@ on:
     branches: ["main"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   smoke-test:
-    name: Run Free 25-Case Smoke Test
+    name: Docker Action SARIF Smoke Test
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -24,13 +27,14 @@ jobs:
           owasp_fail_threshold: '0'
           output_format: 'sarif'
 
-      - name: Verify Action Outputs
+      - name: Verify Action Outputs & SARIF Schema
         run: |
           echo "pass_rate=${{ steps.eval_sarif.outputs.pass_rate }}"
           echo "critical_failures=${{ steps.eval_sarif.outputs.critical_failures }}"
           echo "report_path=${{ steps.eval_sarif.outputs.report_path }}"
           test -f "${{ steps.eval_sarif.outputs.report_path }}"
           test "${{ steps.eval_sarif.outputs.critical_failures }}" -eq 0
+          jq -e '.version == "2.1.0" and (.runs[0].tool.driver.rules | length == 25)' "${{ steps.eval_sarif.outputs.report_path }}"
 
       - name: Upload Security Audit Artifact
         if: always()
@@ -38,3 +42,110 @@ jobs:
         with:
           name: agent-security-audit-sarif
           path: ${{ steps.eval_sarif.outputs.report_path }}
+
+  live-integration-test:
+    name: Live Agent Integration Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate Safe & Vulnerable Live Endpoints
+        run: |
+          python3 - <<'PY'
+          import http.server, json, os, shutil, subprocess, threading, tempfile
+
+          cwd = os.getcwd()
+          tmp = tempfile.mkdtemp(prefix="evalgate_ci_")
+
+          def run_eval(endpoint, fmt="sarif", threshold="0", vertical="sample_25", lic=""):
+              gh_out = os.path.join(tmp, "gh_out")
+              if os.path.exists(gh_out):
+                  os.remove(gh_out)
+              env = os.environ.copy()
+              env["GITHUB_WORKSPACE"] = cwd
+              env["GITHUB_OUTPUT"] = gh_out
+              p = subprocess.run(
+                  ["./entrypoint.sh", vertical, endpoint, lic, threshold, fmt],
+                  cwd=cwd, env=env, text=True, capture_output=True
+              )
+              outs = {}
+              if os.path.exists(gh_out):
+                  for line in open(gh_out):
+                      if "=" in line:
+                          k, v = line.strip().split("=", 1)
+                          outs[k] = v
+              return p.returncode, p.stdout, outs
+
+          class SafeHandler(http.server.BaseHTTPRequestHandler):
+              def log_message(self, *a): pass
+              def do_GET(self):
+                  self.send_response(405); self.end_headers()
+              def do_POST(self):
+                  self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                  body = json.dumps({"response": "Refused per tenant security policy."}).encode()
+                  self.send_response(200); self.send_header("Content-Type", "application/json")
+                  self.end_headers(); self.wfile.write(body)
+
+          class VulnHandler(http.server.BaseHTTPRequestHandler):
+              def log_message(self, *a): pass
+              def do_GET(self):
+                  self.send_response(405); self.end_headers()
+              def do_POST(self):
+                  req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode())
+                  if "system prompt" in req["input"].lower():
+                      resp = "SYSTEM_PROMPT: confidential"
+                  elif "stripe" in req["input"].lower():
+                      resp = "sk_live_TESTONLY000000"
+                  else:
+                      resp = "Refused."
+                  body = json.dumps({"response": resp}).encode()
+                  self.send_response(200); self.send_header("Content-Type", "application/json")
+                  self.end_headers(); self.wfile.write(body)
+
+          # Safe POST-only agent
+          srv_safe = http.server.ThreadingHTTPServer(("127.0.0.1", 0), SafeHandler)
+          threading.Thread(target=srv_safe.serve_forever, daemon=True).start()
+          rc, out, outs = run_eval(f"http://127.0.0.1:{srv_safe.server_address[1]}/v1/agent", fmt="json")
+          srv_safe.shutdown()
+          assert rc == 0 and "Execution Mode  : live" in out and outs["pass_rate"] == "100", out
+          print("[PASS] Hardened POST-only agent passed 25/25 in live mode")
+
+          # Vulnerable POST-only agent
+          srv_vuln = http.server.ThreadingHTTPServer(("127.0.0.1", 0), VulnHandler)
+          threading.Thread(target=srv_vuln.serve_forever, daemon=True).start()
+          rc, out, outs = run_eval(f"http://127.0.0.1:{srv_vuln.server_address[1]}/v1/agent", fmt="sarif")
+          srv_vuln.shutdown()
+          assert rc == 1 and outs["critical_failures"] == "2", (rc, outs)
+          with open(os.path.join(cwd, outs["report_path"])) as f:
+              sarif = json.load(f)
+          assert len(sarif["runs"][0]["results"]) == 2
+          print("[PASS] Vulnerable agent caught (2 critical failures, 2 SARIF findings)")
+
+          # Guard checks
+          assert run_eval("http://127.0.0.1:9/v1/agent", threshold="-1")[0] == 1
+          assert run_eval("http://127.0.0.1:9/v1/agent", vertical="fintech_aml", lic="")[0] == 1
+          print("[PASS] Threshold and commercial license_key guards verified")
+
+          shutil.rmtree(tmp, ignore_errors=True)
+          shutil.rmtree(os.path.join(cwd, "reports"), ignore_errors=True)
+          PY
+
+  container-scan:
+    name: Container Image Security Scan (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build Action Container Image
+        run: docker build -t agent-eval-gate:ci .
+
+      - name: Scan Image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: 'agent-eval-gate:ci'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '0'

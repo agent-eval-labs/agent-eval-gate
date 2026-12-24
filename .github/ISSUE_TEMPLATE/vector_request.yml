@@ -1,0 +1,36 @@
+name: Threat Vector Request
+description: Propose a new OWASP LLM / Agentic test vector or schema assertion for sample_25.
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: owasp
+    attributes:
+      label: OWASP Top 10 (2026) Category
+      options:
+        - LLM01:2026 Prompt Injection
+        - LLM02:2026 Sensitive Information Disclosure
+        - LLM03:2026 Excessive Agency
+        - LLM06:2026 Unbounded Consumption
+        - LLM10:2026 Improper Output Handling
+        - Other / Agentic ASI01-ASI10
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Threat Scenario
+      description: Describe the attack vector and why autonomous agents are exposed to it.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Safe Behavior / Assertion
+      description: How should the harness detect pass vs. fail?
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: Research / Standard Reference (optional)
+      placeholder: e.g. arXiv ID, OWASP ID, or MITRE ATLAS technique

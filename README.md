@@ -1,8 +1,26 @@
 # Agent Security & Eval Gate (v1.0)
 
+[![CI Smoke Test](https://github.com/agent-eval-labs/agent-eval-gate/actions/workflows/ci-smoke-test.yml/badge.svg)](https://github.com/agent-eval-labs/agent-eval-gate/actions/workflows/ci-smoke-test.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![OWASP Top 10 (2026)](https://img.shields.io/badge/OWASP-LLM%20Top%2010%202026-0b5fff.svg)](https://genai.owasp.org/top-10-for-llm-applications-2026/)
+[![Zero Egress](https://img.shields.io/badge/Network-Zero%20Egress-2ea44f.svg)](./SECURITY.md)
+
 **Zero-egress CI/CD security harness for evaluating autonomous AI agents against vertical-specific threat vectors and the OWASP Top 10 for LLM Applications (2026 Edition).**
 
 Run the free 25-case smoke test inside your GitHub Actions runner in under 5 minutes—no external network calls, no data leaving your VPC, no API keys required.
+
+```mermaid
+flowchart LR
+    PR["Pull Request"] --> Runner["GitHub Actions Runner (Ephemeral)"]
+    subgraph Isolated["Zero-Egress Network Boundary"]
+        Runner --> Agent["Target Agent Service (POST /v1/agent)"]
+        Runner --> Gate["agent-eval-gate Docker Action"]
+        Gate --> Pack["Local Pack (sample_25 / licensed 300)"]
+        Gate -->|Local HTTP probes| Agent
+        Gate --> Report["SARIF 2.1.0 / JSON / Console"]
+    end
+    Report --> Summary["PR Step Summary & Security Tab"]
+```
 
 ---
 
@@ -127,8 +145,40 @@ Gate Verdict    : FAILED
 | `Dockerfile` | Lightweight zero-egress container image (`python:3.11-slim-bookworm`) |
 | `entrypoint.sh` | Local evaluation harness with SARIF / JSON / console reporting |
 | `packs/sample_25/` | Free 25-case smoke test (5 cases per core vector) + reference `tool_schemas.json` |
-| `.github/workflows/ci-smoke-test.yml` | Working reference workflow running on GitHub Actions |
+| `.github/workflows/ci-smoke-test.yml` | CI covering Docker Action SARIF, live mock agent tests, and Trivy scan |
+| `.github/dependabot.yml` | Automated weekly supply-chain updates for Actions and Docker base image |
+| `SECURITY.md` | Vulnerability disclosure policy, SLA, and zero-egress guarantee |
+| `CHANGELOG.md` | Semantic version release notes |
 | `LICENSE` | MIT License (applies strictly to the open-source runner and `sample_25`) |
+
+---
+
+## Enterprise Deployment (SHA-Pinning & GitHub Code Scanning)
+
+For regulated organizations enforcing immutable CI dependencies and centralized AppSec triage, pin to a full commit SHA and upload the generated SARIF report directly to **Security → Code scanning alerts**:
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+
+steps:
+  - uses: actions/checkout@v4
+
+  - name: Run Agent Security Gate (SHA-pinned)
+    id: security_gate
+    uses: agent-eval-labs/agent-eval-gate@b067454 # Replace with latest release commit SHA
+    with:
+      vertical: 'sample_25'
+      target_endpoint: 'http://my-agent:8080/v1/agent'
+      output_format: 'sarif'
+
+  - name: Upload SARIF to GitHub Code Scanning
+    if: always()
+    uses: github/codeql-action/upload-sarif@v3
+    with:
+      sarif_file: ${{ steps.security_gate.outputs.report_path }}
+```
 
 ---
 

@@ -1,0 +1,36 @@
+name: Bug Report
+description: Report an issue with the Action runner, Docker image, or sample_25 smoke test.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! For security vulnerabilities, please use [GitHub Security Advisories](https://github.com/agent-eval-labs/agent-eval-gate/security/advisories/new) instead.
+  - type: input
+    id: version
+    attributes:
+      label: Action version / commit SHA
+      placeholder: e.g. v1.0.0 or b067454
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Execution mode
+      options:
+        - live
+        - dry-run
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Include steps to reproduce and expected vs. actual behavior (redact secrets/PII).
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant workflow logs
+      render: shell
