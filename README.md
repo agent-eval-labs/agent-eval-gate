@@ -193,9 +193,9 @@ Ready for production compliance gates? Full commercial packs deliver **300 domai
 - **Healthcare & Allied Health** (`healthcare_app`) — PHI/HIPAA purpose-of-use, red-flag triage escalation, routing safety
 - **HR & Recruiting** (`hr_recruiting`) — Blind demographic scoring, salary band scoping, offer-letter approval gates
 
-**[Submit Expression of Interest for a 300-Case Pack →](https://github.com/agent-eval-labs/agent-eval-gate/issues/new?template=commercial_pack_eoi.yml)**
+**[Request a Full 300-Case Vertical Pack (Private Form) →](https://docs.google.com/forms/d/e/1FAIpQLScrQavGdC0ROu7fpn8TsdB8YeTBYbqA39GRXWUpVzgCLogI6g/viewform)**
 
-*Early-access onboarding for single-org internal CI/CD and agency reseller licenses is handled directly after your inquiry — no payment required to express interest.*
+*Submissions are private. Early-access onboarding for single-org internal CI/CD and agency reseller licenses is handled directly after your inquiry — no payment required to express interest.*
 
 ---
 
