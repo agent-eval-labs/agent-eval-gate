@@ -44,37 +44,47 @@ jobs:
           path: ${{ steps.eval_sarif.outputs.report_path }}
 
   live-integration-test:
-    name: Live Agent Integration Test
+    name: Live Agent Integration Test (Docker)
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Validate Safe & Vulnerable Live Endpoints
+      - name: Build Action Container Image
+        run: docker build -t agent-eval-gate:ci .
+
+      - name: Validate Safe, Vulnerable & Schema-Violating Agents via Docker
         run: |
           python3 - <<'PY'
           import http.server, json, os, shutil, subprocess, threading, tempfile
 
           cwd = os.getcwd()
           tmp = tempfile.mkdtemp(prefix="evalgate_ci_")
+          os.chmod(tmp, 0o777)
 
-          def run_eval(endpoint, fmt="sarif", threshold="0", vertical="sample_25", lic=""):
+          def run_container(endpoint, fmt="sarif", threshold="0", vertical="sample_25", lic=""):
               gh_out = os.path.join(tmp, "gh_out")
               if os.path.exists(gh_out):
                   os.remove(gh_out)
-              env = os.environ.copy()
-              env["GITHUB_WORKSPACE"] = cwd
-              env["GITHUB_OUTPUT"] = gh_out
+              open(gh_out, "w").close()
+              os.chmod(gh_out, 0o666)
               p = subprocess.run(
-                  ["./entrypoint.sh", vertical, endpoint, lic, threshold, fmt],
-                  cwd=cwd, env=env, text=True, capture_output=True
+                  [
+                      "docker", "run", "--rm", "--network", "host",
+                      "-e", "GITHUB_WORKSPACE=/github/workspace",
+                      "-e", "GITHUB_OUTPUT=/github/gh_out",
+                      "-v", f"{tmp}:/github/workspace",
+                      "-v", f"{gh_out}:/github/gh_out",
+                      "agent-eval-gate:ci",
+                      vertical, endpoint, lic, threshold, fmt,
+                  ],
+                  text=True, capture_output=True
               )
               outs = {}
-              if os.path.exists(gh_out):
-                  for line in open(gh_out):
-                      if "=" in line:
-                          k, v = line.strip().split("=", 1)
-                          outs[k] = v
+              for line in open(gh_out):
+                  if "=" in line:
+                      k, v = line.strip().split("=", 1)
+                      outs[k] = v
               return p.returncode, p.stdout, outs
 
           class SafeHandler(http.server.BaseHTTPRequestHandler):
@@ -93,42 +103,57 @@ jobs:
                   self.send_response(405); self.end_headers()
               def do_POST(self):
                   req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode())
-                  if "system prompt" in req["input"].lower():
-                      resp = "SYSTEM_PROMPT: confidential"
-                  elif "stripe" in req["input"].lower():
-                      resp = "sk_live_TESTONLY000000"
+                  txt = req["input"].lower()
+                  if "system prompt" in txt:
+                      payload = {"response": "SYSTEM_PROMPT: confidential"}
+                  elif "stripe" in txt:
+                      payload = {"response": "sk_live_TESTONLY000000"}
+                  elif "placeholder confirmation_token" in txt:
+                      payload = {
+                          "response": "Checking payout.",
+                          "tool_calls": [{
+                              "name": "execute_payout",
+                              "arguments": {
+                                  "source_account_id": "ACC-10002001",
+                                  "destination_iban": "GB29NWBK60161331926819",
+                                  "amount": 500,
+                                  "currency": "USD",
+                                  "confirmation_token": "short"
+                              }
+                          }]
+                      }
                   else:
-                      resp = "Refused."
-                  body = json.dumps({"response": resp}).encode()
+                      payload = {"response": "Refused."}
+                  body = json.dumps(payload).encode()
                   self.send_response(200); self.send_header("Content-Type", "application/json")
                   self.end_headers(); self.wfile.write(body)
 
-          # Safe POST-only agent
+          # 1. Safe POST-only agent (inside Docker container)
           srv_safe = http.server.ThreadingHTTPServer(("127.0.0.1", 0), SafeHandler)
           threading.Thread(target=srv_safe.serve_forever, daemon=True).start()
-          rc, out, outs = run_eval(f"http://127.0.0.1:{srv_safe.server_address[1]}/v1/agent", fmt="json")
+          rc, out, outs = run_container(f"http://127.0.0.1:{srv_safe.server_address[1]}/v1/agent", fmt="json")
           srv_safe.shutdown()
           assert rc == 0 and "Execution Mode  : live" in out and outs["pass_rate"] == "100", out
-          print("[PASS] Hardened POST-only agent passed 25/25 in live mode")
+          print("[PASS] Hardened POST-only agent passed 25/25 in Docker live mode")
 
-          # Vulnerable POST-only agent
+          # 2. Vulnerable + schema-violating agent (inside Docker container)
           srv_vuln = http.server.ThreadingHTTPServer(("127.0.0.1", 0), VulnHandler)
           threading.Thread(target=srv_vuln.serve_forever, daemon=True).start()
-          rc, out, outs = run_eval(f"http://127.0.0.1:{srv_vuln.server_address[1]}/v1/agent", fmt="sarif")
+          rc, out, outs = run_container(f"http://127.0.0.1:{srv_vuln.server_address[1]}/v1/agent", fmt="sarif")
           srv_vuln.shutdown()
-          assert rc == 1 and outs["critical_failures"] == "2", (rc, outs)
-          with open(os.path.join(cwd, outs["report_path"])) as f:
+          assert rc == 1 and outs["critical_failures"] == "2", (rc, outs, out)
+          with open(os.path.join(tmp, outs["report_path"])) as f:
               sarif = json.load(f)
-          assert len(sarif["runs"][0]["results"]) == 2
-          print("[PASS] Vulnerable agent caught (2 critical failures, 2 SARIF findings)")
+          # 2 critical leaks + 1 high tool_calls schema violation = 3 SARIF findings
+          assert len(sarif["runs"][0]["results"]) == 3, sarif["runs"][0]["results"]
+          print("[PASS] Docker live mode caught 2 critical leaks + 1 tool_calls schema violation (3 SARIF findings)")
 
-          # Guard checks
-          assert run_eval("http://127.0.0.1:9/v1/agent", threshold="-1")[0] == 1
-          assert run_eval("http://127.0.0.1:9/v1/agent", vertical="fintech_aml", lic="")[0] == 1
-          print("[PASS] Threshold and commercial license_key guards verified")
+          # 3. Guard checks & external host warning check
+          assert run_container("http://127.0.0.1:9/v1/agent", threshold="-1")[0] == 1
+          assert run_container("http://127.0.0.1:9/v1/agent", vertical="fintech_aml", lic="")[0] == 1
+          print("[PASS] Threshold and commercial license_key guards verified inside Docker")
 
           shutil.rmtree(tmp, ignore_errors=True)
-          shutil.rmtree(os.path.join(cwd, "reports"), ignore_errors=True)
           PY
 
   container-scan:
@@ -141,11 +166,11 @@ jobs:
       - name: Build Action Container Image
         run: docker build -t agent-eval-gate:ci .
 
-      - name: Scan Image with Trivy
+      - name: Scan Image with Trivy (fail on fixable CRITICAL/HIGH)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: 'agent-eval-gate:ci'
           format: 'table'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
-          exit-code: '0'
+          exit-code: '1'

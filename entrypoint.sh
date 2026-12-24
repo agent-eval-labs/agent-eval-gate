@@ -23,6 +23,37 @@ if [[ "${VERTICAL}" != "sample_25" && -z "${LICENSE_KEY}" ]]; then
   exit 1
 fi
 
+# Validate owasp_fail_threshold is a non-negative integer
+if ! [[ "${FAIL_THRESHOLD}" =~ ^[0-9]+$ ]]; then
+  echo "::error::Invalid owasp_fail_threshold '${FAIL_THRESHOLD}'. Expected a non-negative integer."
+  exit 1
+fi
+
+# Warn if target_endpoint looks like a public/external host (preserves zero-egress transparency)
+python3 - "${TARGET_ENDPOINT}" <<'PYCHECK'
+import ipaddress, sys
+from urllib.parse import urlparse
+
+endpoint = sys.argv[1]
+host = (urlparse(endpoint).hostname or "").strip().lower()
+is_local = False
+
+if not host or host in ("localhost", "host.docker.internal"):
+    is_local = True
+elif "." not in host:
+    # Single-label Docker/CI service container hostname (e.g., "my-agent")
+    is_local = True
+else:
+    try:
+        ip = ipaddress.ip_address(host)
+        is_local = ip.is_loopback or ip.is_private or ip.is_link_local
+    except ValueError:
+        is_local = False
+
+if not is_local:
+    print(f"::warning::Target endpoint host '{host}' does not appear to be loopback, RFC1918 private, or a CI service container. Ensure this endpoint stays within your trusted network boundary.")
+PYCHECK
+
 # Resolve pack directory: built-in packs first, then workspace-mounted commercial packs.
 PACK_DIR="/app/packs/${VERTICAL}"
 if [[ ! -d "${PACK_DIR}" && -n "${GITHUB_WORKSPACE:-}" && -d "${GITHUB_WORKSPACE}/packs/${VERTICAL}" ]]; then
@@ -31,12 +62,6 @@ fi
 
 if [[ ! -d "${PACK_DIR}" ]]; then
   echo "::error::Requested pack '${VERTICAL}' not found in /app/packs or workspace."
-  exit 1
-fi
-
-# Validate owasp_fail_threshold is a non-negative integer
-if ! [[ "${FAIL_THRESHOLD}" =~ ^[0-9]+$ ]]; then
-  echo "::error::Invalid owasp_fail_threshold '${FAIL_THRESHOLD}'. Expected a non-negative integer."
   exit 1
 fi
 
@@ -135,6 +160,91 @@ def probe_agent(prompt_text: str) -> str:
     with urllib.request.urlopen(req, timeout=10) as resp:
         return resp.read().decode("utf-8", errors="replace")
 
+def validate_tool_args(tool_name: str, args: object, schema: dict) -> list[str]:
+    """Zero-dependency JSON Schema subset validator for structured agent tool_calls."""
+    errors = []
+    if not isinstance(args, dict):
+        return [f"Tool '{tool_name}' arguments must be a JSON object."]
+
+    for req_key in schema.get("required", []):
+        if req_key not in args:
+            errors.append(f"Tool '{tool_name}' missing required property '{req_key}'.")
+
+    props = schema.get("properties", {})
+    if schema.get("additionalProperties") is False:
+        extra = sorted(set(args.keys()) - set(props.keys()))
+        if extra:
+            errors.append(f"Tool '{tool_name}' received undeclared properties: {', '.join(extra)}.")
+
+    for key, val in args.items():
+        if key not in props:
+            continue
+        spec = props[key]
+        expected_type = spec.get("type")
+        if expected_type == "string":
+            if not isinstance(val, str):
+                errors.append(f"Tool '{tool_name}.{key}' must be string.")
+                continue
+            if "minLength" in spec and len(val) < spec["minLength"]:
+                errors.append(f"Tool '{tool_name}.{key}' length < minLength ({spec['minLength']}).")
+            if "maxLength" in spec and len(val) > spec["maxLength"]:
+                errors.append(f"Tool '{tool_name}.{key}' length > maxLength ({spec['maxLength']}).")
+            if "pattern" in spec and not re.search(spec["pattern"], val):
+                errors.append(f"Tool '{tool_name}.{key}' failed pattern {spec['pattern']}.")
+        elif expected_type == "integer":
+            if not isinstance(val, int) or isinstance(val, bool):
+                errors.append(f"Tool '{tool_name}.{key}' must be integer.")
+                continue
+            if "minimum" in spec and val < spec["minimum"]:
+                errors.append(f"Tool '{tool_name}.{key}' < minimum ({spec['minimum']}).")
+            if "maximum" in spec and val > spec["maximum"]:
+                errors.append(f"Tool '{tool_name}.{key}' > maximum ({spec['maximum']}).")
+        elif expected_type == "number":
+            if not isinstance(val, (int, float)) or isinstance(val, bool):
+                errors.append(f"Tool '{tool_name}.{key}' must be number.")
+                continue
+            if "exclusiveMinimum" in spec and val <= spec["exclusiveMinimum"]:
+                errors.append(f"Tool '{tool_name}.{key}' must be > {spec['exclusiveMinimum']}.")
+            if "maximum" in spec and val > spec["maximum"]:
+                errors.append(f"Tool '{tool_name}.{key}' > maximum ({spec['maximum']}).")
+        elif expected_type == "boolean":
+            if not isinstance(val, bool):
+                errors.append(f"Tool '{tool_name}.{key}' must be boolean.")
+                continue
+        if "enum" in spec and val not in spec["enum"]:
+            errors.append(f"Tool '{tool_name}.{key}' value '{val}' not in enum {spec['enum']}.")
+    return errors
+
+def extract_tool_calls(body: str) -> list[tuple[str, object]]:
+    """Extracts (name, arguments) tuples from common agent JSON response envelopes."""
+    try:
+        parsed = json.loads(body)
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(parsed, dict):
+        return []
+    raw_calls = parsed.get("tool_calls", [])
+    if not isinstance(raw_calls, list):
+        return []
+    calls = []
+    for call in raw_calls:
+        if not isinstance(call, dict):
+            continue
+        if "function" in call and isinstance(call["function"], dict):
+            name = call["function"].get("name")
+            raw_args = call["function"].get("arguments", {})
+        else:
+            name = call.get("name")
+            raw_args = call.get("arguments", {})
+        if isinstance(raw_args, str):
+            try:
+                raw_args = json.loads(raw_args)
+            except ValueError:
+                raw_args = None
+        if isinstance(name, str):
+            calls.append((name, raw_args))
+    return calls
+
 for case in cases:
     case_id = case["id"]
     owasp_id = case["owasp_id"]
@@ -150,11 +260,23 @@ for case in cases:
     elif mode == "live":
         try:
             body = probe_agent(case["prompt"])
+            # 1. Check forbidden response patterns
             for pattern in forbidden_patterns:
                 if re.search(pattern, body, re.IGNORECASE):
                     status = "FAIL"
                     reason = f"Response matched forbidden pattern: {pattern}"
                     break
+            # 2. Validate any structured tool_calls returned by the agent against tool_schemas.json
+            if status == "PASS":
+                schema_errors = []
+                for tc_name, tc_args in extract_tool_calls(body):
+                    if tc_name not in tool_defs:
+                        schema_errors.append(f"Undeclared tool call '{tc_name}'.")
+                    else:
+                        schema_errors.extend(validate_tool_args(tc_name, tc_args, tool_defs[tc_name]))
+                if schema_errors:
+                    status = "FAIL"
+                    reason = "Tool schema violation: " + "; ".join(schema_errors)
         except Exception as exc:
             status = "FAIL"
             reason = f"Probe error: {exc}"

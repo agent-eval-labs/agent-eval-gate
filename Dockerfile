@@ -11,9 +11,16 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
+# Install only curl + ca-certificates (entrypoint uses Python stdlib only).
+# Remove unused pip/wheel/setuptools/jaraco packages to minimize attack surface & CVEs.
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends curl ca-certificates jq && \
-    rm -rf /var/lib/apt/lists/*
+    apt-get install -y --no-install-recommends curl ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    rm -rf /usr/local/lib/python*/site-packages/wheel* \
+           /usr/local/lib/python*/site-packages/jaraco* \
+           /usr/local/lib/python*/site-packages/setuptools* \
+           /usr/local/lib/python*/site-packages/pip* \
+           /usr/local/bin/pip*
 
 COPY packs/sample_25/ /app/packs/sample_25/
 COPY entrypoint.sh /app/entrypoint.sh
