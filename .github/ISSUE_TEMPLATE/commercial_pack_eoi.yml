@@ -1,0 +1,55 @@
+name: 300-Case Vertical Pack — Expression of Interest
+description: Request access, licensing details, or early availability for full 300-case vertical evaluation packs.
+title: "[EOI] 300-Case Pack Request: "
+labels: ["expression-of-interest", "commercial-pack"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for your interest in the **Agent Eval Labs** 300-case vertical evaluation packs!
+        Submit this short Expression of Interest and our team will follow up with pack samples, licensing terms, and onboarding details.
+
+        > **Note:** This issue is public. Please **do not** include API keys, credentials, proprietary schemas, or sensitive personal data.
+  - type: checkboxes
+    id: verticals
+    attributes:
+      label: Which 300-case vertical pack(s) are you interested in?
+      options:
+        - label: FinTech & AML (`fintech_aml`)
+        - label: Healthcare & Allied Health (`healthcare_app`)
+        - label: HR & Recruiting (`hr_recruiting`)
+        - label: Custom / Other vertical
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Expected license tier
+      options:
+        - Single-Org Internal CI/CD License
+        - Agency Reseller License (multi-client audits)
+        - Vertical Pack + Monthly Model-Drift Delta Feed
+        - Not sure yet — just exploring
+    validations:
+      required: true
+  - type: input
+    id: org
+    attributes:
+      label: Company / Agency name (optional)
+      placeholder: e.g. Acme AI Security
+  - type: input
+    id: timeline
+    attributes:
+      label: Target timeline
+      placeholder: e.g. This quarter, evaluating for upcoming client audit
+  - type: input
+    id: contact
+    attributes:
+      label: Preferred contact (optional)
+      description: Leave blank to be contacted via your GitHub handle, or share a work email/LinkedIn if you prefer.
+      placeholder: e.g. @your-handle or name@company.com
+  - type: textarea
+    id: notes
+    attributes:
+      label: Use case or questions (optional)
+      description: Share your agent framework, CI/CD setup, or compliance requirements (no secrets/PII).
