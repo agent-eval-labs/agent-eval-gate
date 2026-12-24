@@ -119,24 +119,6 @@ Gate Verdict    : FAILED
 
 ---
 
-## How It Compares to Top Open-Source AI Eval Tools
-
-*GitHub stars verified December 2026.*
-
-| Repository | Stars | Primary Focus | Zero-Egress CI Action | Vertical Tool-Schema Packs |
-| :--- | ---: | :--- | :---: | :---: |
-| [`langfuse/langfuse`](https://github.com/langfuse/langfuse) | ~39.0k | Observability, tracing & evals (OpenTelemetry) | Platform / Self-hosted | — |
-| [`promptfoo/promptfoo`](https://github.com/promptfoo/promptfoo) | ~28.8k | Declarative LLM evals & red teaming (MIT) | CLI / Custom CI | Generic templates |
-| [`confident-ai/deepeval`](https://github.com/confident-ai/deepeval) | ~20.4k | Pytest-style LLM eval metrics (Apache-2.0) | Python SDK | Generic metrics |
-| [`NVIDIA/garak`](https://github.com/NVIDIA/garak) | ~12.9k | LLM vulnerability scanner (Apache-2.0) | CLI / Python | Model-level probes |
-| [`UKGovernmentBEIS/inspect_ai`](https://github.com/UKGovernmentBEIS/inspect_ai) | ~3.6k | Research-grade agent eval framework (MIT) | Python framework | Research tasks |
-| [`protectai/llm-guard`](https://github.com/protectai/llm-guard) | ~3.2k | Runtime input/output guardrails (MIT) | Middleware library | — |
-| **`agent-eval-gate` (this repo)** | — | **Drop-in PR security gate (MIT runner)** | **Native Docker Action + SARIF** | **`sample_25` free + 300-case vertical packs** |
-
-`agent-eval-gate` complements—rather than replaces—observability tools like Langfuse and general red-team frameworks like Promptfoo or garak by providing a **turnkey, zero-egress PR gate** tailored to regulated vertical tool schemas.
-
----
-
 ## What's Inside This Public Repo
 
 | Path | Description |
