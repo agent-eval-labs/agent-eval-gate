@@ -1,4 +1,4 @@
-FROM python:3.11-slim-bookworm
+FROM python:3.15-slim-bookworm
 
 LABEL maintainer="Agent Eval Labs"
 LABEL org.opencontainers.image.title="Agent Security & Eval Gate"
