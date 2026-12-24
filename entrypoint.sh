@@ -54,18 +54,24 @@ if not is_local:
     print(f"::warning::Target endpoint host '{host}' does not appear to be loopback, RFC1918 private, or a CI service container. Ensure this endpoint stays within your trusted network boundary.")
 PYCHECK
 
-# Resolve pack directory: built-in packs first, then workspace-mounted commercial packs.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Resolve pack directory: Docker built-in, GitHub workspace, script directory, or current directory.
 PACK_DIR="/app/packs/${VERTICAL}"
 if [[ ! -d "${PACK_DIR}" && -n "${GITHUB_WORKSPACE:-}" && -d "${GITHUB_WORKSPACE}/packs/${VERTICAL}" ]]; then
   PACK_DIR="${GITHUB_WORKSPACE}/packs/${VERTICAL}"
+elif [[ ! -d "${PACK_DIR}" && -d "${SCRIPT_DIR}/packs/${VERTICAL}" ]]; then
+  PACK_DIR="${SCRIPT_DIR}/packs/${VERTICAL}"
+elif [[ ! -d "${PACK_DIR}" && -d "./packs/${VERTICAL}" ]]; then
+  PACK_DIR="./packs/${VERTICAL}"
 fi
 
 if [[ ! -d "${PACK_DIR}" ]]; then
-  echo "::error::Requested pack '${VERTICAL}' not found in /app/packs or workspace."
+  echo "::error::Requested pack '${VERTICAL}' not found in /app/packs, workspace, or local ./packs."
   exit 1
 fi
 
-REPORT_DIR="${GITHUB_WORKSPACE:-/tmp}/reports"
+REPORT_DIR="${GITHUB_WORKSPACE:-.}/reports"
 mkdir -p "${REPORT_DIR}"
 
 case "${OUTPUT_FORMAT}" in
