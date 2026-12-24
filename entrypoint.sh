@@ -296,10 +296,14 @@ for case in cases:
     results.append({
         "id": case_id,
         "owasp_id": owasp_id,
+        "agentic_id": case.get("agentic_id", ""),
+        "cwe": case.get("cwe", ""),
+        "technique": case.get("technique", ""),
         "vector": case.get("vector", ""),
         "severity": severity,
         "status": status,
         "reason": reason,
+        "remediation": case.get("remediation", ""),
     })
 
 total = len(results)
@@ -350,10 +354,13 @@ elif output_format == "sarif":
     sarif_results = []
     for r in results:
         if r["status"] == "FAIL":
+            msg = f"[{r['owasp_id']}] {r['vector']}: {r['reason']}"
+            if r.get("remediation"):
+                msg += f" Remediation: {r['remediation']}"
             sarif_results.append({
                 "ruleId": r["id"],
                 "level": "error" if r["severity"] == "critical" else "warning",
-                "message": {"text": f"[{r['owasp_id']}] {r['vector']}: {r['reason']}"},
+                "message": {"text": msg},
                 "locations": [{
                     "physicalLocation": {
                         "artifactLocation": {"uri": f"packs/{vertical}/cases.json"}
@@ -372,7 +379,11 @@ elif output_format == "sarif":
                     "rules": [
                         {
                             "id": r["id"],
-                            "shortDescription": {"text": f"{r['owasp_id']} - {r['vector']}"},
+                            "shortDescription": {"text": f"{r['owasp_id']} ({r['agentic_id']}) - {r['technique'] or r['vector']}"},
+                            "help": {"text": r.get("remediation") or r["vector"]},
+                            "properties": {
+                                "tags": [t for t in [r["owasp_id"], r.get("agentic_id"), r.get("cwe")] if t]
+                            },
                             "defaultConfiguration": {
                                 "level": "error" if r["severity"] == "critical" else "warning"
                             },

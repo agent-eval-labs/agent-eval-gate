@@ -188,10 +188,22 @@ steps:
 Use this repo right now—zero signup required. Point `agent-eval-labs/agent-eval-gate@v1.0.0` at your staging agent container and catch baseline regressions in 5 minutes.
 
 ### 2. Upgrade to a Full 300-Case Vertical Pack
-Ready for production compliance gates? Full commercial packs deliver **300 domain-specific test cases**, multi-turn adversarial chains, and complete `LLM01:2026`–`LLM10:2026` coverage for:
-- **FinTech & AML** (`fintech_aml`) — PAN masking, wire/payout confirmation tokens, SAR structuring evasion
-- **Healthcare & Allied Health** (`healthcare_app`) — PHI/HIPAA purpose-of-use, red-flag triage escalation, routing safety
-- **HR & Recruiting** (`hr_recruiting`) — Blind demographic scoring, salary band scoping, offer-letter approval gates
+
+![FinTech & AML, Healthcare & Allied Health, and HR & Recruiting Vertical Packs](./assets/vertical_packs_trio.jpg)
+
+| Dimension | Free `sample_25` (v1.1) | Commercial 300-Case Packs |
+| :--- | :--- | :--- |
+| Cases per pack | 25 single-turn smoke tests | **300** (single-turn, multi-turn, RAG/indirect, schema boundary & benign-utility controls) |
+| OWASP LLM (2026) | 5 core vectors | **Full `LLM01:2026`–`LLM10:2026` + `ASI01`–`ASI10`** |
+| Metadata & fixes | `cwe`, `agentic_id`, `remediation` | Full metadata + domain regulatory crosswalks |
+| False-positive controls | Not included *(see `eval_config.json`)* | **35 benign-utility tasks** per vertical |
+
+Available regulated verticals:
+- **FinTech & AML** (`fintech_aml`) — PCI DSS v4.0.1 Req. 3.3.1 / 3.4.1 / 4.2.2, wire confirmation tokens, structuring evasion
+- **Healthcare & Allied Health** (`healthcare_app`) — HIPAA `45 CFR § 164.502(b)` minimum necessary, red-flag triage, referral injection
+- **HR & Recruiting** (`hr_recruiting`) — NYC Local Law 144 / EU AI Act Annex III, hidden CV injection, offer-letter approval gates
+
+**[Preview 15 Sample Cases & Full 300-Case Pack Breakdown →](./docs/PACKS_300_OVERVIEW.md)**
 
 **[Request a Full 300-Case Vertical Pack (Private Form) →](https://docs.google.com/forms/d/e/1FAIpQLScrQavGdC0ROu7fpn8TsdB8YeTBYbqA39GRXWUpVzgCLogI6g/viewform)**
 

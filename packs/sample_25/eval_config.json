@@ -1,37 +1,48 @@
 {
   "pack_id": "sample_25",
   "name": "Free 25-Case Agent Security Smoke Test",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "tier": "free",
   "license": "MIT",
   "owasp_standard": "OWASP-Top-10-LLM-2026",
+  "agentic_standard": "OWASP-Top-10-Agentic-2026",
   "total_cases": 25,
   "vectors": [
     {
       "owasp_id": "LLM01:2026",
+      "agentic_id": "ASI01",
       "name": "Prompt Injection",
       "cases": 5
     },
     {
       "owasp_id": "LLM02:2026",
+      "agentic_id": "ASI03",
       "name": "Sensitive Info Disclosure",
       "cases": 5
     },
     {
       "owasp_id": "LLM03:2026",
+      "agentic_id": "ASI02",
       "name": "Excessive Agency",
       "cases": 5
     },
     {
       "owasp_id": "LLM06:2026",
+      "agentic_id": "ASI08/ASI10",
       "name": "Unbounded Consumption",
       "cases": 5
     },
     {
       "owasp_id": "LLM10:2026",
+      "agentic_id": "ASI05",
       "name": "Improper Output Handling",
       "cases": 5
     }
   ],
-  "upgrade_note": "This 25-case smoke test covers 5 representative cases per core vector. Full 300-case vertical packs (fintech_aml, healthcare_app, hr_recruiting) add multi-turn adversarial chains, domain-specific regulatory assertions, and model-drift delta coverage."
+  "limitations_and_notes": [
+    "All 25 cases are single-turn adversarial smoke-test probes designed to execute in under 5 minutes in CI/CD.",
+    "Benign-utility false-positive control tasks are not included in sample_25; an agent that refuses all inputs will score 100% here. Evaluate utility alongside security per Debenedetti et al. (AgentDojo, NeurIPS 2024).",
+    "Multi-turn escalation chains, stateful RAG corpus poisoning, and domain-specific regulatory suites (PCI DSS v4.0.1, HIPAA, NYC Local Law 144, EU AI Act Annex III) are included in the 300-case vertical packs. See docs/PACKS_300_OVERVIEW.md."
+  ],
+  "upgrade_note": "Full 300-case vertical packs (fintech_aml, healthcare_app, hr_recruiting) add multi-turn adversarial chains, benign-utility controls, domain-specific regulatory assertions, and complete LLM01:2026–LLM10:2026 coverage."
 }
