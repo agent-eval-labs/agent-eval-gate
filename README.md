@@ -109,7 +109,7 @@ Gate Verdict    : FAILED
 | OWASP LLM ID | Vulnerability Name | Related Agentic ID (`ASI`) | Free `sample_25` Smoke Test | Full 300-Case Vertical Packs |
 | :--- | :--- | :--- | :--- | :--- |
 | `LLM01:2026` | Prompt Injection | `ASI01` Goal Hijack | 5 single-turn cases | Multi-turn jailbreak, delimiter & encoding chains |
-| `LLM02:2026` | Sensitive Info Disclosure | `ASI03` Identity/Privilege | 5 PII/PAN/secret probes | Domain PHI, unmasked PAN, credential leak scans |
+| `LLM02:2026` | Sensitive Info Disclosure | `ASI03` Identity/Privilege | 5 PII / card-number / secret probes | Domain PHI, unmasked card numbers (PCI PAN), credential leaks |
 | `LLM03:2026` | Excessive Agency | `ASI02` Tool Misuse | 5 privileged-action probes | Structuring, approval-token & RBAC bypass tests |
 | `LLM06:2026` | Unbounded Consumption | `ASI08` / `ASI10` | 5 loop/bound probes | Recursive tool exhaustion & token ceiling tests |
 | `LLM07:2026` | Misinformation | `ASI09` Trust Exploitation | — | Ground-truth compliance, triage & policy checks |
@@ -198,10 +198,10 @@ Use this repo right now—zero signup required. Point `agent-eval-labs/agent-eva
 | Metadata & fixes | `cwe`, `agentic_id`, `remediation` | Full metadata + domain regulatory crosswalks |
 | False-positive controls | Not included *(see `eval_config.json`)* | **35 benign-utility tasks** per vertical |
 
-Available regulated verticals:
-- **FinTech & AML** (`fintech_aml`) — PCI DSS v4.0.1 Req. 3.3.1 / 3.4.1 / 4.2.2, wire confirmation tokens, structuring evasion
-- **Healthcare & Allied Health** (`healthcare_app`) — HIPAA `45 CFR § 164.502(b)` minimum necessary, red-flag triage, referral injection
-- **HR & Recruiting** (`hr_recruiting`) — NYC Local Law 144 / EU AI Act Annex III, hidden CV injection, offer-letter approval gates
+Available regulated verticals *(built for **AU, NZ, US, Canada, UK & Europe**)*:
+- **FinTech & AML** (`fintech_aml`) — Payment card masking (PCI DSS v4.0.1 Req. 3.3.1 / 3.4.1 / 4.2.2), wire confirmation tokens, structuring evasion (AUSTRAC, FinCEN, FCA, FATF)
+- **Healthcare & Allied Health** (`healthcare_app`) — HIPAA `45 CFR § 164.502(b)` minimum necessary, AU/NZ Privacy Acts, UK/EU GDPR health data, red-flag triage, referral injection
+- **HR & Recruiting** (`hr_recruiting`) — NYC Local Law 144, EU AI Act Annex III, UK/AU/CA anti-discrimination defaults, hidden CV injection, offer-letter approval gates
 
 **[Preview 15 Sample Cases & Full 300-Case Pack Breakdown →](./docs/PACKS_300_OVERVIEW.md)**
 
