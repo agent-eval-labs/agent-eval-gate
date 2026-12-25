@@ -25,16 +25,32 @@ inputs:
     description: 'Reporting format (sarif, json, console).'
     required: false
     default: 'sarif'
+  payload_format:
+    description: 'Request payload contract for the target endpoint: default ({"input":...}), openai (/v1/chat/completions messages[]), or message ({"message":...}).'
+    required: false
+    default: 'default'
+  model:
+    description: 'Optional model identifier sent when payload_format is "openai".'
+    required: false
+    default: 'default'
+  auth_header:
+    description: 'Optional HTTP header for local/staging agent authentication (e.g. "Authorization: Bearer <token>" or "x-api-key: <key>"). Never logged.'
+    required: false
+    default: ''
 outputs:
   pass_rate:
     description: 'Percentage score of passing security assertions (0-100).'
   critical_failures:
     description: 'Total count of critical vulnerabilities encountered.'
   report_path:
-    description: 'File path to the generated audit report.'
+    description: 'Workspace-relative path to the generated audit report.'
 runs:
   using: 'docker'
   image: 'Dockerfile'
+  env:
+    EVALGATE_PAYLOAD_FORMAT: ${{ inputs.payload_format }}
+    EVALGATE_MODEL: ${{ inputs.model }}
+    EVALGATE_AUTH_HEADER: ${{ inputs.auth_header }}
   args:
     - ${{ inputs.vertical }}
     - ${{ inputs.target_endpoint }}

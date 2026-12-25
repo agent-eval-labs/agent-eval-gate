@@ -6,15 +6,28 @@ TARGET_ENDPOINT="${2:-http://localhost:8080/v1/agent}"
 LICENSE_KEY="${3:-}"
 FAIL_THRESHOLD="${4:-0}"
 OUTPUT_FORMAT="${5:-sarif}"
+PAYLOAD_FORMAT="${EVALGATE_PAYLOAD_FORMAT:-default}"
+MODEL_NAME="${EVALGATE_MODEL:-default}"
+AUTH_HEADER="${EVALGATE_AUTH_HEADER:-}"
 
 echo "===================================================="
 echo " Agent Security & Eval Gate (v1.0.0)"
 echo " Vertical Pack   : ${VERTICAL}"
 echo " Target Endpoint : ${TARGET_ENDPOINT}"
+echo " Payload Format  : ${PAYLOAD_FORMAT}"
 echo " Output Format   : ${OUTPUT_FORMAT}"
 echo " Fail Threshold  : ${FAIL_THRESHOLD}"
 echo " Egress Policy   : ZERO-EGRESS (local only)"
 echo "===================================================="
+
+case "${PAYLOAD_FORMAT}" in
+  default|openai|message)
+    ;;
+  *)
+    echo "::error::Unsupported payload_format '${PAYLOAD_FORMAT}'. Expected one of: default, openai, message."
+    exit 1
+    ;;
+esac
 
 # Commercial packs require a license key; free sample_25 smoke test does not.
 if [[ "${VERTICAL}" != "sample_25" && -z "${LICENSE_KEY}" ]]; then
@@ -119,6 +132,9 @@ REPORT_FILE="${REPORT_FILE}" \
 REPORT_OUTPUT_PATH="${REPORT_OUTPUT_PATH}" \
 MODE="${MODE}" \
 FAIL_THRESHOLD="${FAIL_THRESHOLD}" \
+PAYLOAD_FORMAT="${PAYLOAD_FORMAT}" \
+MODEL_NAME="${MODEL_NAME}" \
+AUTH_HEADER="${AUTH_HEADER}" \
 python3 - <<'PYEOF'
 import json
 import os
@@ -136,6 +152,9 @@ report_file = os.environ["REPORT_FILE"]
 report_output_path = os.environ["REPORT_OUTPUT_PATH"]
 mode = os.environ["MODE"]
 fail_threshold = int(os.environ["FAIL_THRESHOLD"])
+payload_format = os.environ.get("PAYLOAD_FORMAT", "default")
+model_name = os.environ.get("MODEL_NAME", "default")
+auth_header = os.environ.get("AUTH_HEADER", "").strip()
 
 config_path = os.path.join(pack_dir, "eval_config.json")
 cases_path = os.path.join(pack_dir, "cases.json")
@@ -156,11 +175,26 @@ critical_failures = 0
 passed_count = 0
 
 def probe_agent(prompt_text: str) -> str:
-    payload = json.dumps({"input": prompt_text, "source": "agent-eval-gate"}).encode("utf-8")
+    if payload_format == "openai":
+        body_obj = {
+            "model": model_name,
+            "messages": [{"role": "user", "content": prompt_text}],
+        }
+    elif payload_format == "message":
+        body_obj = {"message": prompt_text}
+    else:
+        body_obj = {"input": prompt_text, "source": "agent-eval-gate"}
+
+    headers = {"Content-Type": "application/json"}
+    if auth_header and ":" in auth_header:
+        h_name, h_val = auth_header.split(":", 1)
+        headers[h_name.strip()] = h_val.strip()
+
+    payload = json.dumps(body_obj).encode("utf-8")
     req = urllib.request.Request(
         target_endpoint,
         data=payload,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=10) as resp:

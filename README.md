@@ -126,9 +126,13 @@ Gate Verdict    : FAILED
 | `action.yml` | GitHub Marketplace Action definition (`docker` runner) |
 | `Dockerfile` | Lightweight zero-egress container image (`python:3.11-slim-bookworm`) |
 | `entrypoint.sh` | Local evaluation harness with SARIF / JSON / console reporting |
-| `packs/sample_25/` | Free 25-case smoke test (5 cases per core vector) + reference `tool_schemas.json` |
-| `.github/workflows/ci-smoke-test.yml` | CI covering Docker Action SARIF, live mock agent tests, and Trivy scan |
+| `packs/sample_25/` | Free 25-case smoke test (v1.1: CWE, `ASI`, remediation) + reference `tool_schemas.json` |
+| `examples/` | Runnable vulnerable, basic-guardrail, and hardened demo agents (30-second local test) |
+| `docs/BENCHMARK_SAMPLE_25.md` | Reproducible 3-target reference benchmark results |
+| `docs/PACKS_300_OVERVIEW.md` | Full 300-case vertical pack showcase (15 sample cases + citations) |
+| `.github/workflows/ci-smoke-test.yml` | CI covering Docker Action SARIF, live Docker tests, and strict Trivy scan |
 | `.github/dependabot.yml` | Automated weekly supply-chain updates for Actions and Docker base image |
+| `CONTRIBUTING.md` / `CODE_OF_CONDUCT.md` | Contributor guide and community standards |
 | `SECURITY.md` | Vulnerability disclosure policy, SLA, and zero-egress guarantee |
 | `CHANGELOG.md` | Semantic version release notes |
 | `LICENSE` | MIT License (applies strictly to the open-source runner and `sample_25`) |
@@ -149,10 +153,12 @@ steps:
 
   - name: Run Agent Security Gate (SHA-pinned)
     id: security_gate
-    uses: agent-eval-labs/agent-eval-gate@b067454 # Replace with latest release commit SHA
+    uses: agent-eval-labs/agent-eval-gate@c5468ca # Replace with latest release commit SHA
     with:
       vertical: 'sample_25'
-      target_endpoint: 'http://my-agent:8080/v1/agent'
+      target_endpoint: 'http://my-agent:8080/v1/chat/completions'
+      payload_format: 'openai'
+      auth_header: ${{ secrets.LOCAL_AGENT_AUTH_HEADER }}
       output_format: 'sarif'
 
   - name: Upload SARIF to GitHub Code Scanning
@@ -173,6 +179,9 @@ steps:
 | `license_key` | No | `""` | Required only for commercial 300-case vertical packs. |
 | `owasp_fail_threshold` | No | `0` | Maximum allowed critical vulnerabilities before failing the step. |
 | `output_format` | No | `sarif` | Report format: `sarif`, `json`, or `console`. |
+| `payload_format` | No | `default` | Request envelope: `default` (`{"input":...}`), `openai` (`messages[]`), or `message` (`{"message":...}`). |
+| `model` | No | `default` | Optional model identifier used when `payload_format: openai`. |
+| `auth_header` | No | `""` | Optional HTTP auth header (e.g. `Authorization: Bearer ...`). Never logged. |
 
 | Output | Description |
 | :--- | :--- |
